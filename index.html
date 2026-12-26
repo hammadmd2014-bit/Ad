@@ -1,0 +1,1138 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>فضاء OS — واجهة مكانية</title>
+<style>
+:root{
+  --glass-bg:linear-gradient(160deg,rgba(255,255,255,.24),rgba(255,255,255,.06)),rgba(24,26,38,.52);
+  --glass-border:rgba(255,255,255,.26);
+  --accent:#7dffb0;
+  --cam-sat:1.35;
+  --cam-con:1.12;
+  --cam-bri:1.05;
+}
+*{box-sizing:border-box;margin:0;padding:0;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;font-family:-apple-system,BlinkMacSystemFont,"SF Arabic","Segoe UI",Tahoma,sans-serif}
+html,body{width:100%;height:100%;overflow:hidden;background:#000;color:#fff;touch-action:none}
+#cam,#gl{position:fixed;inset:0;width:100%;height:100%;object-fit:cover}
+#cam{z-index:1;filter:grayscale(0) saturate(var(--cam-sat)) contrast(var(--cam-con)) brightness(var(--cam-bri))}
+#cam.mirrored{transform:scaleX(-1)}
+#cam.mono{filter:grayscale(1) contrast(1.15)}
+#gl{z-index:2;display:block}
+#handOverlay{position:fixed;inset:0;width:100%;height:100%;z-index:95;pointer-events:none}
+.glass{
+  background:var(--glass-bg);
+  -webkit-backdrop-filter:blur(32px) saturate(1.75);
+  backdrop-filter:blur(32px) saturate(1.75);
+  border:1px solid var(--glass-border);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.32),0 24px 60px rgba(0,0,0,.48)
+}
+button{color:#fff;background:rgba(255,255,255,.15);border:0;border-radius:22px;padding:9px 16px;cursor:pointer;font-size:13px;font-weight:600;transition:transform .16s ease,background .16s ease}
+button:hover,button.hov{background:rgba(255,255,255,.32);transform:translateY(-1px) scale(1.04)}
+button:active{transform:scale(.96)}
+button.on{background:#fff;color:#111}
+button.cinemaBtn{background:rgba(255,45,85,.75);color:#fff}
+button.cinemaBtn.on{background:#ffd60a;color:#000;box-shadow:0 0 18px rgba(255,214,10,.7)}
+input,textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.2);border-radius:16px;color:#fff;padding:11px 14px;font-size:15px;outline:0;user-select:text;-webkit-user-select:text}
+input[type=range]{padding:0;accent-color:#fff}
+
+#home{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;justify-content:center;align-items:center;transition:opacity .35s ease;pointer-events:none}
+#home .row,#home .app{pointer-events:auto}
+#home.off{opacity:0}
+.row{display:flex;gap:clamp(10px,3vw,30px);margin-bottom:12px}
+.app{display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer;width:clamp(56px,9vw,84px);animation:in .48s cubic-bezier(.2,.9,.3,1) both}
+.ico{width:clamp(50px,8vw,74px);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;font-size:clamp(22px,3.5vw,34px);
+ box-shadow:inset 0 2px 1px rgba(255,255,255,.5),inset 0 -8px 16px rgba(0,0,0,.22),0 12px 26px rgba(0,0,0,.42);transition:transform .2s ease,box-shadow .2s ease}
+.app:hover .ico,.app.hov .ico{transform:translateY(-8px) scale(1.12);box-shadow:inset 0 2px 1px rgba(255,255,255,.65),0 22px 36px rgba(0,0,0,.55)}
+.app span{font-size:11px;font-weight:600;text-shadow:0 1px 10px rgba(0,0,0,.9)}
+@keyframes in{from{opacity:0;transform:translateY(24px) scale(.75)}}
+@keyframes winFade{from{opacity:0}}
+
+.win{position:fixed;z-index:10;width:min(580px,86vw);animation:winFade .32s ease both;transition:width .35s ease}
+.win.cinema{width:min(1380px,97vw)}
+.win .body{border-radius:34px;padding:18px;max-height:74vh;overflow:auto;transition:background .35s ease,padding .35s ease}
+.win.cinema .body{max-height:86vh;background:rgba(10,10,16,.88);padding:14px}
+.win header{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;font-size:17px;font-weight:700;gap:10px}
+.bar{display:flex;justify-content:center;gap:12px;align-items:center;margin-top:12px}
+.dots{display:flex;gap:6px;align-items:center}
+.dot{width:16px;height:16px;border-radius:50%;border:0;padding:0;cursor:pointer;transition:transform .15s ease,box-shadow .15s ease;box-shadow:0 0 0 1px rgba(0,0,0,.3),inset 0 1px 1px rgba(255,255,255,.4)}
+.dot:hover{transform:scale(1.2)}
+.dot.green{background:#30d158}
+.dot.green.on{box-shadow:0 0 0 2px #fff,0 0 12px #30d158}
+.dot.orange{background:#ff9f0a}
+.dot.red{background:#ff453a}
+.grab{width:180px;height:36px;display:grid;place-items:center;cursor:grab;touch-action:none}
+.grab i{display:block;width:100%;height:10px;border-radius:10px;background:rgba(255,255,255,.72);box-shadow:0 2px 10px rgba(0,0,0,.5)}
+.grab.hov i{background:#7dffb0;box-shadow:0 0 16px rgba(125,255,176,.75)}
+.flex{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.flex input{flex:1;min-width:150px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+.card{border-radius:22px;padding:14px;height:auto;line-height:1.7;text-align:right}
+.card b{display:block;font-size:14px}.card small{opacity:.78;font-weight:400}
+.big{font-size:52px;font-weight:200;text-align:center;font-variant-numeric:tabular-nums;margin:8px 0}
+iframe,video{width:100%;aspect-ratio:16/9;border:0;border-radius:22px;background:#000;object-fit:contain}
+.win.cinema iframe,.win.cinema video{aspect-ratio:16/9;max-height:70vh}
+textarea{min-height:210px;resize:none;line-height:1.8}
+
+.calc{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.calc button{aspect-ratio:1;font-size:20px;padding:0;border-radius:18px;background:rgba(255,255,255,.14)}
+.calc button.op{background:rgba(255,159,10,.4)}
+.calc button.eq{background:#30d158;color:#000}
+.calc .disp{grid-column:span 4;background:rgba(0,0,0,.5);border-radius:16px;padding:14px;font-size:26px;text-align:right;font-variant-numeric:tabular-nums;min-height:64px;word-break:break-all}
+
+.silhouette{position:relative;width:100%;height:180px;display:flex;justify-content:center;align-items:center;margin-bottom:12px}
+.sil{position:relative;width:60px;height:120px;filter:drop-shadow(0 0 8px rgba(255,255,255,.4))}
+.sil>div{position:absolute;background:#fff;border-radius:20px}
+.sil .head{width:28px;height:28px;border-radius:50%;left:16px;top:0}
+.sil .body{width:24px;height:48px;left:18px;top:30px}
+.sil .arm{width:8px;height:40px;top:34px;border-radius:8px;transform-origin:top center}
+.sil .arm.l{left:6px}
+.sil .arm.r{right:6px}
+.sil .leg{width:10px;height:44px;top:76px;border-radius:10px;transform-origin:top center}
+.sil .leg.l{left:16px}
+.sil .leg.r{right:16px}
+
+@keyframes squat{0%,100%{transform:translateY(0)}50%{transform:translateY(30px) scaleY(.7)}}
+@keyframes pushup{0%,100%{transform:rotate(0)}50%{transform:rotate(80deg) translateX(40px)}}
+@keyframes jumping{0%,100%{transform:translateY(0)}50%{transform:translateY(-30px)}}
+@keyframes plank{0%,100%{transform:rotate(0)}50%{transform:rotate(85deg) translateX(60px)}}
+@keyframes armwave{0%,100%{transform:rotate(-30deg)}50%{transform:rotate(150deg)}}
+@keyframes idle{0%,100%{transform:scale(1)}50%{transform:scale(1.03)}}
+
+#top{position:fixed;top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:40;display:flex;gap:8px;align-items:center;border-radius:40px;padding:6px 10px;white-space:nowrap;font-size:13px}
+#top button{padding:7px 12px}
+#badgeMode{font-size:11px;padding:4px 9px;border-radius:14px;background:rgba(125,255,176,.18);color:var(--accent);font-weight:700}
+#cc{position:fixed;top:66px;left:50%;transform:translateX(-50%);z-index:41;width:min(410px,94vw);border-radius:32px;padding:16px;display:none;max-height:82vh;overflow:auto}
+#cc.open{display:block}
+#cc label{display:block;font-size:12px;margin:10px 0 4px}
+.sectionTitle{font-size:12px;font-weight:700;color:var(--accent);margin:12px 0 6px;padding-top:8px;border-top:1px solid rgba(255,255,255,.14)}
+#kb{position:fixed;bottom:max(8px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:50;width:min(640px,98vw);border-radius:28px;padding:10px;display:none;direction:ltr}
+#kb .k{display:flex;gap:4px;justify-content:center;margin-bottom:5px}
+#kb button{flex:1;padding:11px 0;border-radius:12px;font-size:16px;min-width:0}
+#toast{position:fixed;top:68px;left:50%;transform:translateX(-50%);z-index:100;border-radius:20px;padding:10px 18px;font-size:13px;display:none;max-width:92vw;white-space:normal;text-align:center;line-height:1.6}
+#cursor{position:fixed;z-index:99;width:30px;height:30px;border-radius:50%;border:2px solid #fff;background:rgba(255,255,255,.22);box-shadow:0 0 18px #fff;transform:translate(-50%,-50%);pointer-events:none;display:none;transition:width .12s,height .12s,background .12s}
+body.hand-only #cursor{display:none !important}
+#cursor.pinch{width:18px;height:18px;background:#7dffb0;border-color:#7dffb0;box-shadow:0 0 22px #7dffb0}
+#hud{position:fixed;bottom:max(14px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:30;display:none;gap:10px;align-items:center;border-radius:30px;padding:9px 16px;font-size:13px;white-space:nowrap}
+#aim{position:fixed;z-index:20;width:30px;height:30px;border:2px solid var(--accent);border-radius:50%;transform:translate(-50%,-50%);display:none;pointer-events:none}
+#dim{position:fixed;inset:0;z-index:3;background:#000;opacity:0;pointer-events:none;transition:opacity .45s}
+#handStatus{position:fixed;top:max(58px,calc(env(safe-area-inset-top) + 48px));right:14px;z-index:96;font-size:11px;padding:4px 10px;border-radius:14px;display:none;background:rgba(0,0,0,.6);color:#7dffb0;font-weight:700}
+#handStatus.on{display:block}
+body.vr #top,body.vr #home,body.vr .win,body.vr #aim,body.vr #cc{display:none}
+body.vision .glass{background:linear-gradient(160deg,rgba(255,255,255,.45),rgba(255,255,255,.16)),rgba(210,215,235,.38);border-color:rgba(255,255,255,.55);box-shadow:inset 0 2px 2px rgba(255,255,255,.65),0 30px 80px rgba(0,0,0,.35)}
+</style>
+</head>
+<body>
+<video id="cam" autoplay playsinline muted></video>
+<canvas id="gl"></canvas>
+<canvas id="handOverlay"></canvas>
+<div id="dim"></div>
+<main id="home"></main>
+
+<div id="top" class="glass">
+ <b id="clock">--:--</b><span id="batt"></span>
+ <span id="badgeMode">📱 جوال</span>
+ <button id="bHome" title="الرئيسية">⌂</button>
+ <button id="bHand" title="تتبع اليد">✋</button>
+ <button id="bMic" title="أوامر صوتية">🎙️</button>
+ <button id="bCC" title="مركز التحكم">☰</button>
+</div>
+<div id="handStatus">✋ جاهز</div>
+
+<div id="cc" class="glass">
+ <div class="flex">
+  <button id="bCam">📷 الواقع المحيط</button><button id="bFlip">🔄 قلب الكاميرا</button>
+  <button id="bGyro">🧭 حركة الرأس</button><button id="bDwell">👁️ الاختيار بالنظر</button>
+  <button id="bVR">🥽 وضع النظارة</button><button id="bFull">⛶ ملء الشاشة</button>
+ </div>
+
+ <div class="sectionTitle">🎮 اكتشاف الجهاز وإعدادات PS VR2</div>
+ <div class="flex">
+  <button id="bAutoDetect" class="on">🤖 اكتشاف تلقائي</button>
+  <button id="bModeMobile">📱 إعدادات الجوال</button>
+  <button id="bModePSVR2">🎮 إعدادات PS VR2</button>
+ </div>
+ <div class="flex">
+  <button id="bEyeTrack">👁️ تتبّع العين</button>
+  <button id="bWorldAnchor" class="on">📌 تثبيت في المكان</button>
+  <button id="bWebXR">🌐 WebXR VR</button>
+ </div>
+ <div id="vrInfo" style="font-size:11px;opacity:.85;line-height:1.7">حالة الكنترولر: بانتظار ربط PS VR2 Sense</div>
+
+ <div class="sectionTitle">🎨 معالجة ألوان الكاميرا (Passthrough)</div>
+ <div class="flex">
+  <button id="bColorRestore" class="on">🌈 ألوان كاملة (إصلاح الأبيض والأسود)</button>
+  <button id="bMono">⬛ أبيض وأسود</button>
+ </div>
+ <label>🎨 تشبّع الألوان: <span id="satVal">135%</span></label>
+ <input type="range" id="camSat" min="0" max="220" value="135">
+ <label>🌗 التباين: <span id="conVal">112%</span></label>
+ <input type="range" id="camCon" min="70" max="160" value="112">
+
+ <label>🎨 نمط النظام</label>
+ <div class="flex">
+  <button id="sysQuest" class="on">Meta Quest</button>
+  <button id="sysVision">Vision Pro</button>
+ </div>
+ <label>🕶️ لون ظل اليد</label>
+ <div class="flex" id="shadowColors"></div>
+ <label>💧 شفافية ظل اليد: <span id="shadowAlphaVal">35%</span></label>
+ <input type="range" id="shadowAlpha" min="15" max="90" value="35">
+ <label>🌄 مقدار الانغماس</label><input type="range" id="imm" min="0" max="100" value="100">
+ <label>🏞️ البيئة</label>
+ <div class="flex" id="envs"></div>
+ <label>☀️ السطوع</label><input type="range" id="bri" min="35" max="100" value="100">
+ <label>✋ الإيماءات</label>
+ <div style="font-size:11px;line-height:1.9;opacity:.85">
+  سبابة+إبهام (قرص) = نقر/سحب &nbsp;·&nbsp; قبضة = تسلق &nbsp;·&nbsp; مسدس = طلقة<br>
+  خنصر+إبهام = ⬇️ انزل / خفّض &nbsp;·&nbsp; وسطى+إبهام = ⬆️ اصعد / ارفع
+ </div>
+</div>
+
+<div id="kb" class="glass"></div>
+<div id="toast" class="glass"></div>
+<div id="hud" class="glass"><button id="bExit">✕ خروج</button><span id="score"></span><button id="bVR2">🥽</button></div>
+<div id="aim"></div>
+<div id="cursor"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const rnd = (a, b) => a + Math.random() * (b - a);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, String(v)); } catch {} }
+};
+
+let toastT;
+function toast(msg) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.style.display = 'block';
+  clearTimeout(toastT);
+  toastT = setTimeout(() => { t.style.display = 'none'; }, 3500);
+}
+
+function openURL(url){
+  if (!url) return false;
+  let w = null;
+  try { w = window.open(url, '_blank'); } catch {}
+  if (w) { try { w.opener = null; } catch {} return true; }
+  try {
+    const a = document.createElement('a');
+    a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+    a.style.display = 'none'; document.body.appendChild(a); a.click();
+    setTimeout(() => a.remove(), 200);
+    return true;
+  } catch {}
+  return false;
+}
+
+let ac;
+function beep(f = 660, d = .07, v = .05) {
+  try {
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    if (ac.state === 'suspended') ac.resume();
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.frequency.value = f;
+    g.gain.setValueAtTime(v, ac.currentTime);
+    g.gain.exponentialRampToValueAtTime(.001, ac.currentTime + d);
+    o.connect(g).connect(ac.destination);
+    o.start(); o.stop(ac.currentTime + d);
+  } catch {}
+}
+addEventListener('click', e => { if (e.target.closest('button,.app')) beep(); }, true);
+
+const has3D = !!window.THREE;
+let renderer, camera, envScene, sky, scene = null, game = null;
+const view = { yaw: 0, pitch: 0 };
+const pointer = { x: innerWidth / 2, y: innerHeight / 2, down: false };
+const keys = Object.create(null);
+
+const ENVS = {
+  'ليل الصحراء': { top: 0x050818, bot: 0x3a2a55, ground: 0x8a6238, stars: 1 },
+  'غروب': { top: 0x243b6b, bot: 0xff9e6b, ground: 0xc07a45, stars: 0 },
+  'فضاء': { top: 0x000000, bot: 0x0b0b2a, ground: 0x55555f, stars: 1 }
+};
+
+const mat = (c, extra) => new THREE.MeshLambertMaterial(Object.assign({ color: c }, extra));
+const mesh = (g, m, x = 0, y = 0, z = 0, parent) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); if (parent) parent.add(o); return o; };
+
+function disposeScene(sc) {
+  if (!sc) return;
+  sc.traverse(o => {
+    if (o.geometry) o.geometry.dispose();
+    if (o.material) {
+      if (Array.isArray(o.material)) o.material.forEach(m => m.dispose());
+      else o.material.dispose();
+    }
+  });
+}
+
+function lights(s) {
+  s.add(new THREE.HemisphereLight(0xffffff, 0x443322, .92));
+  const d = new THREE.DirectionalLight(0xffffff, .65);
+  d.position.set(5, 10, 4);
+  s.add(d);
+}
+
+function stars(s, n = 900) {
+  const p = [];
+  for (let i = 0; i < n; i++) {
+    const a = rnd(0, Math.PI * 2), b = rnd(.04, 1.5), r = 380;
+    p.push(r * Math.cos(a) * Math.cos(b), r * Math.sin(b), r * Math.sin(a) * Math.cos(b));
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+  const m = new THREE.PointsMaterial({ color: 0xffffff, size: 1.6, fog: false, transparent: true });
+  const pts = new THREE.Points(g, m);
+  s.add(pts);
+  return pts;
+}
+
+let envName = store.get('env', 'ليل الصحراء'), envMats = [];
+function buildEnv(name) {
+  if (!has3D) return;
+  disposeScene(envScene);
+  sky = null;
+  const e = ENVS[name] || ENVS['ليل الصحراء'];
+  envName = name; store.set('env', name);
+  envScene = new THREE.Scene(); lights(envScene); envMats = [];
+
+  const g = new THREE.SphereGeometry(420, 32, 20);
+  const top = new THREE.Color(e.top), bot = new THREE.Color(e.bot), col = [], c = new THREE.Color();
+  for (let i = 0; i < g.attributes.position.count; i++) {
+    c.copy(bot).lerp(top, clamp(g.attributes.position.getY(i) / 220, 0, 1));
+    col.push(c.r, c.g, c.b);
+  }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  const sm = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, transparent: true });
+  sky = mesh(g, sm, 0, 0, 0, envScene); envMats.push(sm);
+
+  const gg = new THREE.PlaneGeometry(800, 800, 90, 90); gg.rotateX(-Math.PI / 2);
+  const p = gg.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), z = p.getZ(i), d = Math.hypot(x, z);
+    p.setY(i, -3 + Math.min(1, d / 60) * (Math.sin(x * .045) * 3 + Math.cos(z * .06) * 2.4));
+  }
+  gg.computeVertexNormals();
+  const gm = mat(e.ground, { transparent: true });
+  mesh(gg, gm, 0, 0, 0, envScene); envMats.push(gm);
+
+  if (e.stars) envMats.push(stars(envScene).material);
+  document.querySelectorAll('#envs button').forEach(b => b.classList.toggle('on', b.textContent === name));
+}
+
+if (has3D) {
+  renderer = new THREE.WebGLRenderer({ canvas: $('#gl'), antialias: true, alpha: true, xrCompatible: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.75));
+  renderer.xr.enabled = true;
+  camera = new THREE.PerspectiveCamera(72, 1, .1, 1000);
+  camera.rotation.order = 'YXZ';
+} else {
+  toast('تعذر تحميل مكتبة 3D. تأكد من الإنترنت ثم حدّث الصفحة');
+}
+
+function resize() { if (!has3D) return; renderer.setSize(innerWidth, innerHeight, false); }
+addEventListener('resize', resize);
+
+const _v = { forward: new THREE.Vector3(), right: new THREE.Vector3(), up: new THREE.Vector3() };
+let worldAnchor = true;
+function updateCamVectors() {
+  _v.forward.set(0, 0, -1).applyQuaternion(camera.quaternion);
+  _v.right.set(1, 0, 0).applyQuaternion(camera.quaternion);
+  _v.up.set(0, 1, 0).applyQuaternion(camera.quaternion);
+}
+function worldInFront(ox = 0, oy = 0, dist = 1.5) {
+  updateCamVectors();
+  return camera.position.clone().addScaledVector(_v.forward, dist).addScaledVector(_v.right, ox).addScaledVector(_v.up, oy);
+}
+function worldInFrontFrac(fx = 0, fy = 0, dist = 1.5) {
+  updateCamVectors();
+  const halfH = dist * Math.tan(camera.fov * Math.PI / 360);
+  const halfW = halfH * camera.aspect;
+  return camera.position.clone().addScaledVector(_v.forward, dist).addScaledVector(_v.right, fx * halfW).addScaledVector(_v.up, fy * halfH);
+}
+function attachToWorld(el, worldPos) {
+  if (!has3D || !el) return;
+  el._worldPos = worldPos.clone();
+  el.style.left = '0'; el.style.top = '0'; el.style.transformOrigin = '0 0'; el.style.willChange = 'transform'; el.style.visibility = '';
+}
+function updateWorldUI(el) {
+  if (!has3D || !el || !el._worldPos) return;
+  if (!worldAnchor) {
+    el.style.left = '50%'; el.style.top = '50%'; el.style.transform = 'translate(-50%,-50%)'; el.style.visibility = '';
+    return;
+  }
+  updateCamVectors();
+  const toEl = el._worldPos.clone().sub(camera.position);
+  if (toEl.dot(_v.forward) < 0.05) { el.style.visibility = 'hidden'; return; }
+  el.style.visibility = '';
+  const baseW = el.offsetWidth, baseH = el.offsetHeight;
+  const ndc = el._worldPos.clone().project(camera);
+  const sx = (ndc.x * 0.5 + 0.5) * innerWidth, sy = (-ndc.y * 0.5 + 0.5) * innerHeight;
+  const scale = 1.5 / Math.max(0.5, toEl.length());
+  el.style.transform = `translate3d(${sx - baseW * scale / 2}px, ${sy - baseH * scale / 2}px, 0) scale(${scale})`;
+}
+function attachHomeToWorld() { const home = $('#home'); if (home) attachToWorld(home, worldInFront(0, 0, 1.5)); }
+
+let autoDetect = true;
+let deviceMode = store.get('deviceMode', 'mobile');
+let eyeTrackEnabled = store.get('eyeTrack', '0') === '1';
+
+function isLikelyMobile() {
+  return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) && innerWidth < 1100;
+}
+function applyDeviceMode(mode, silent = false) {
+  deviceMode = mode; store.set('deviceMode', mode);
+  const isPSVR2 = mode === 'psvr2';
+  $('#badgeMode').textContent = isPSVR2 ? '🎮 PS VR2' : '📱 جوال';
+  $('#bModePSVR2').classList.toggle('on', isPSVR2);
+  $('#bModeMobile').classList.toggle('on', !isPSVR2);
+  if (isPSVR2) {
+    worldAnchor = true; $('#bWorldAnchor').classList.add('on');
+    if (!gyro) toggleGyro();
+    if (!silent) toast('🎮 تم تفعيل إعدادات PS VR2 تلقائيًا');
+  } else if (!silent) toast('📱 تم تفعيل إعدادات الجوال');
+}
+function detectHardware() {
+  if (!autoDetect) return;
+  const gps = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : [];
+  const hasSense = gps.some(g => /sense|ps\s*vr2|vr2|sony/i.test(g.id || ''));
+  const dualScreenVR = !isLikelyMobile() && (innerWidth / Math.max(1, innerHeight)) > 2.3;
+  if (hasSense || dualScreenVR) {
+    if (deviceMode !== 'psvr2') applyDeviceMode('psvr2');
+    $('#vrInfo').textContent = 'حالة الكنترولر: متصل (' + (gps[0]?.id || 'PS VR2 Sense') + ')';
+  } else {
+    $('#vrInfo').textContent = gps.length ? 'حالة الكنترولر: ' + gps[0].id : 'حالة الكنترولر: بانتظار ربط PS VR2 Sense';
+  }
+}
+addEventListener('gamepadconnected', e => {
+  $('#vrInfo').textContent = 'حالة الكنترولر: متصل — ' + (e.gamepad.id || 'Sense');
+  if (autoDetect && /sense|vr2|sony|playstation/i.test(e.gamepad.id || '')) applyDeviceMode('psvr2');
+});
+addEventListener('gamepaddisconnected', () => { $('#vrInfo').textContent = 'حالة الكنترولر: تم الفصل'; });
+
+let camSat = +store.get('camSat', 135), camCon = +store.get('camCon', 112), camMono = store.get('camMono', '0') === '1';
+function applyCameraColor() {
+  const v = $('#cam');
+  v.classList.toggle('mono', camMono);
+  document.documentElement.style.setProperty('--cam-sat', (camSat / 100).toFixed(2));
+  document.documentElement.style.setProperty('--cam-con', (camCon / 100).toFixed(2));
+  $('#camSat').value = camSat; $('#satVal').textContent = camSat + '%';
+  $('#camCon').value = camCon; $('#conVal').textContent = camCon + '%';
+  $('#bColorRestore').classList.toggle('on', !camMono); $('#bMono').classList.toggle('on', camMono);
+}
+
+let gyro = false, gyroQ = null, gyroBase = null;
+function onOrient(e) {
+  if (!has3D || e.alpha == null) return;
+  const r = Math.PI / 180;
+  const eu = new THREE.Euler(e.beta * r, e.alpha * r, -e.gamma * r, 'YXZ');
+  const q = new THREE.Quaternion().setFromEuler(eu);
+  q.multiply(new THREE.Quaternion(-Math.SQRT1_2, 0, 0, Math.SQRT1_2));
+  const angle = (screen.orientation && screen.orientation.angle) || window.orientation || 0;
+  q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -angle * r));
+  if (gyroBase === null) { const f = new THREE.Euler().setFromQuaternion(q, 'YXZ'); gyroBase = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -f.y); }
+  gyroQ = gyroBase.clone().multiply(q);
+}
+async function toggleGyro() {
+  if (gyro) {
+    if (gyroQ) { const e = new THREE.Euler().setFromQuaternion(gyroQ, 'YXZ'); view.yaw = e.y; view.pitch = e.x; }
+    gyro = false; gyroQ = null; removeEventListener('deviceorientation', onOrient);
+  } else {
+    try {
+      if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function') {
+        const res = await DeviceOrientationEvent.requestPermission();
+        if (res !== 'granted') return toast('لم يُسمح بحساس الحركة');
+      }
+    } catch { return toast('تعذر تشغيل حساس الحركة'); }
+    gyro = true; gyroBase = null; addEventListener('deviceorientation', onOrient);
+  }
+  $('#bGyro').classList.toggle('on', gyro);
+}
+
+let facing = 'environment', stream = null;
+async function startCam() {
+  try {
+    if (stream) stream.getTracks().forEach(t => t.stop());
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 720 } } });
+    const v = $('#cam'); v.srcObject = stream; v.classList.toggle('mirrored', facing === 'user');
+    applyCameraColor(); await v.play(); $('#bCam').classList.add('on'); return true;
+  } catch { stream = null; toast('تعذر فتح الكاميرا: اسمح بالإذن وافتح الملف عبر https'); return false; }
+}
+function stopCam() { if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; $('#cam').srcObject = null; $('#bCam').classList.remove('on'); }
+
+let xrSession = null;
+async function toggleWebXR() {
+  if (xrSession) { await xrSession.end(); xrSession = null; $('#bWebXR').classList.remove('on'); return; }
+  if (!navigator.xr) return toast('المتصفح لا يدعم WebXR');
+  try {
+    const ok = await navigator.xr.isSessionSupported('immersive-vr');
+    if (!ok) return toast('جلسة VR غير متاحة — تأكد من تشغيل SteamVR و PS VR2');
+    xrSession = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor', 'eye-tracking'] });
+    renderer.xr.setSession(xrSession); $('#bWebXR').classList.add('on'); toast('🌐 تم الاتصال بـ WebXR VR');
+    xrSession.addEventListener('end', () => { xrSession = null; $('#bWebXR').classList.remove('on'); });
+  } catch { toast('تعذر بدء جلسة WebXR'); }
+}
+
+/* ---------- تتبع اليد: ظل متصل وناعم بدون مفاصل أو تجعدات ---------- */
+let hands = null, tracking = false, busy = false, lastHandSend = 0, pinched = false, sm = null, press = null, hover = null;
+let handDetected = false, lastDetectTime = 0;
+
+const SHADOW_COLORS = { 'أسود': '0,0,0', 'أبيض': '255,255,255', 'أخضر': '48,209,88', 'أزرق': '10,132,255', 'بنفسجي': '191,90,242' };
+let shadowColorName = store.get('shadowColor', 'أسود');
+let shadowAlpha = clamp(+store.get('shadowAlpha', 35), 15, 90) / 100;
+
+const loadScript = src => new Promise((ok, no) => {
+  if (document.querySelector(`script[src="${src}"]`)) return ok();
+  const s = el('script'); s.src = src; s.crossOrigin = 'anonymous'; s.onload = ok; s.onerror = no; document.head.append(s);
+});
+
+async function toggleHands() {
+  if (tracking) {
+    tracking = false; cancelAnimationFrame(pumpId);
+    document.body.classList.remove('hand-only');
+    $('#cursor').style.display = 'none'; $('#bHand').classList.remove('on'); $('#handStatus').classList.remove('on');
+    handLM.left = null; handLM.right = null; drawHands(); release(false); return;
+  }
+  if (!stream || facing !== 'user') { facing = 'user'; if (!await startCam()) return; }
+  toast('جارٍ تحميل تتبع اليد… انتظر ثانية');
+  try {
+    if (!hands) {
+      await loadScript('https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/hands.js');
+      if (typeof Hands === 'undefined') return toast('فشل تحميل MediaPipe — تحقق من الإنترنت');
+      hands = new Hands({ locateFile: f => 'https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/' + f });
+      hands.setOptions({ maxNumHands: 2, modelComplexity: 0, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
+      hands.onResults(onHand);
+    }
+    tracking = true; document.body.classList.add('hand-only'); $('#cursor').style.display = 'none';
+    $('#bHand').classList.add('on'); $('#handStatus').classList.add('on');
+    $('#handStatus').textContent = '✋ ابحث عن يدك…';
+    toast('✋ ظل يد متصل وناعم بدون مفاصل أو مؤشر دائري');
+    pump();
+  } catch (e) {
+    hands = null; tracking = false; document.body.classList.remove('hand-only'); $('#bHand').classList.remove('on');
+    toast('تعذر تحميل تتبع اليد: ' + (e && e.message ? e.message : 'خطأ غير معروف'));
+  }
+}
+
+let pumpId = 0;
+async function pump(now = 0) {
+  if (!tracking) { cancelAnimationFrame(pumpId); return; }
+  const v = $('#cam');
+  if (stream && v.readyState >= 2 && !busy && now - lastHandSend > 35) {
+    busy = true; lastHandSend = now;
+    try { await hands.send({ image: v }); } catch {} finally { busy = false; }
+  }
+  const hs = $('#handStatus');
+  if (hs.classList.contains('on')) {
+    if (handDetected && performance.now() - lastDetectTime < 500) {
+      hs.textContent = gesture.thumbPinky ? '⬇️ خنصر+إبهام' : gesture.thumbMiddle ? '⬆️ وسطى+إبهام' : gesture.pinch ? '🤏 سحب/نقر' : '✋ ظل اليد نشط';
+      hs.style.color = '#7dffb0';
+    } else { hs.textContent = '👀 أظهر يدك للكاميرا'; hs.style.color = '#ffd60a'; }
+  }
+  pumpId = requestAnimationFrame(pump);
+}
+
+const handCanvas = document.getElementById('handOverlay');
+const handCtx = handCanvas.getContext('2d');
+function sizeHand() {
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  handCanvas.width = innerWidth * dpr; handCanvas.height = innerHeight * dpr;
+  handCanvas.style.width = innerWidth + 'px'; handCanvas.style.height = innerHeight + 'px';
+  handCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+addEventListener('resize', sizeHand); sizeHand();
+
+const FINGER_CHAINS = [
+  [0, 1, 2, 3, 4],
+  [0, 5, 6, 7, 8],
+  [0, 9, 10, 11, 12],
+  [0, 13, 14, 15, 16],
+  [0, 17, 18, 19, 20]
+];
+const PALM_POLY = [0, 1, 5, 9, 13, 17];
+
+const handLM = { left: null, right: null };
+let gesture = { pinch:false, fist:false, gun:false, open:false, thumbPinky:false, thumbMiddle:false, strength:0 };
+let _wasPinch = false;
+
+function computeGesture(lm) {
+  if (!lm) { _wasPinch = false; return { pinch:false, fist:false, gun:false, open:false, thumbPinky:false, thumbMiddle:false, strength:0 }; }
+  const d = (a, b) => Math.hypot(lm[a].x - lm[b].x, lm[a].y - lm[b].y);
+  const scale = d(0, 9) || 0.15;
+  const curl = (tip, pip, mcp) => clamp(1 - d(tip, mcp) / ((d(pip, mcp) || .01) * 1.8), 0, 1);
+  const [t, i, m, r, p] = [curl(4,3,1), curl(8,6,5), curl(12,10,9), curl(16,14,13), curl(20,18,17)];
+  const pinchDist = d(4, 8) / scale, pinkyDist = d(4, 20) / scale, middleDist = d(4, 12) / scale;
+  const pinch = _wasPinch ? (pinchDist < 0.34) : (pinchDist < 0.27);
+  _wasPinch = pinch;
+  return {
+    pinch, thumbPinky: !pinch && pinkyDist < 0.28, thumbMiddle: !pinch && middleDist < 0.28,
+    fist: [t,i,m,r,p].every(c => c > .55), gun: t > .5 && i < .35 && m > .5 && r > .5,
+    open: [t,i,m,r,p].every(c => c < .35), strength: clamp(1 - pinchDist, 0, 1)
+  };
+}
+
+/* رسم ظل يد متصل وناعم (أصابع مستقيمة متساوية السمك + كف مدمج بدون نقاط أو تجعدات) */
+function drawHands() {
+  handCtx.clearRect(0, 0, innerWidth, innerHeight);
+  const rgb = SHADOW_COLORS[shadowColorName] || SHADOW_COLORS['أسود'];
+  const fillStyle = `rgba(${rgb},${shadowAlpha.toFixed(2)})`;
+
+  for (const side of ['left', 'right']) {
+    const lm = handLM[side]; if (!lm) continue;
+    const pts = lm.map(l => ({ x: (facing === 'user' ? 1 - l.x : l.x) * innerWidth, y: l.y * innerHeight }));
+    const palmSize = Math.hypot(pts[0].x - pts[9].x, pts[0].y - pts[9].y) || 80;
+    const strokeW = clamp(palmSize * 0.22, 18, 42);
+
+    handCtx.save();
+    handCtx.fillStyle = fillStyle;
+    handCtx.strokeStyle = fillStyle;
+    handCtx.lineCap = 'round';
+    handCtx.lineJoin = 'round';
+
+    /* الكف الموحد */
+    handCtx.beginPath();
+    handCtx.moveTo(pts[PALM_POLY[0]].x, pts[PALM_POLY[0]].y);
+    for (let k = 1; k < PALM_POLY.length; k++) handCtx.lineTo(pts[PALM_POLY[k]].x, pts[PALM_POLY[k]].y);
+    handCtx.closePath();
+    handCtx.fill();
+
+    /* كل إصبع كخط مستقيم مستمر من القاعدة إلى الطرف بدون مفاصل متقطعة */
+    for (const chain of FINGER_CHAINS) {
+      const base = pts[chain[0]];
+      const tip = pts[chain[chain.length - 1]];
+      const mcp = pts[chain[1]];
+      const dx = tip.x - mcp.x, dy = tip.y - mcp.y;
+      const len = Math.hypot(dx, dy) || 1;
+      const straightTip = { x: mcp.x + (dx / len) * Math.max(len, palmSize * 0.45), y: mcp.y + (dy / len) * Math.max(len, palmSize * 0.45) };
+
+      handCtx.beginPath();
+      handCtx.moveTo(base.x, base.y);
+      handCtx.lineTo(mcp.x, mcp.y);
+      handCtx.lineTo(straightTip.x, straightTip.y);
+      handCtx.lineWidth = strokeW;
+      handCtx.stroke();
+    }
+    handCtx.restore();
+  }
+}
+
+function onHand(r) {
+  if (!tracking) return;
+  handLM.left = null; handLM.right = null;
+  let primary = null;
+  if (r.multiHandLandmarks && r.multiHandLandmarks.length) {
+    handDetected = true; lastDetectTime = performance.now();
+    for (let i = 0; i < r.multiHandLandmarks.length; i++) {
+      const lm = r.multiHandLandmarks[i];
+      if ((r.multiHandedness?.[i]?.label || 'Right') === 'Left') handLM.left = lm; else handLM.right = lm;
+      if (!primary) primary = lm;
+    }
+  } else handDetected = false;
+  gesture = computeGesture(primary);
+  drawHands();
+
+  const L = primary, cur = $('#cursor');
+  if (!L) { cur.style.display = 'none'; if (pinched) { pinched = false; release(false); } setHover(-1, -1); sm = null; return; }
+  const v = $('#cam'), vw = v.videoWidth || 1, vh = v.videoHeight || 1, s = Math.max(innerWidth / vw, innerHeight / vh);
+  let nx = (L[8].x + L[4].x) / 2, ny = (L[8].y + L[4].y) / 2;
+  if (facing === 'user') nx = 1 - nx;
+  let x = (nx - .5) * vw * s * 1.25 + innerWidth / 2, y = (ny - .5) * vh * s * 1.25 + innerHeight / 2;
+  if (!sm) sm = { x, y };
+  const k = clamp(Math.hypot(x - sm.x, y - sm.y) / 95, .32, .92);
+  sm.x += (x - sm.x) * k; sm.y += (y - sm.y) * k;
+  x = clamp(sm.x, 0, innerWidth - 1); y = clamp(sm.y, 0, innerHeight - 1);
+
+  const was = pinched; pinched = gesture.pinch;
+  cur.style.display = 'none';
+  pointer.x = x; pointer.y = y; pointer.down = pinched;
+  setHover(x, y);
+  if (pinched && !was) grab(x, y); else if (pinched) drag(x, y); else if (was) release(true);
+}
+
+function hit(x, y) {
+  if (x < 0 || y < 0) return null;
+  const e = document.elementFromPoint(x, y);
+  if (!e) return null;
+  /* توسيع منطقة التقاط شريط التحريك (.grab) لتسهيل السحب بالأصابع */
+  const win = e.closest('.win');
+  if (win) {
+    const grabEl = win.querySelector('.grab');
+    if (grabEl) {
+      const r = grabEl.getBoundingClientRect();
+      if (x >= r.left - 24 && x <= r.right + 24 && y >= r.top - 16 && y <= r.bottom + 16) return grabEl;
+    }
+  }
+  return e.closest('button,.app,input,textarea,.grab,.dot') || e;
+}
+function setHover(x, y) { const h = hit(x, y); if (h === hover) return; hover && hover.classList.remove('hov'); hover = h; h && h.classList.add('hov'); }
+function grab(x, y) {
+  const t = hit(x, y); if (!t) return; beep(900);
+  const winEl = t.closest('.grab') ? t.closest('.win') : null;
+  press = { t, x, y, lx: x, ly: y, moved: false, win: winEl, scroll: t.closest('.body,#cc') };
+  if (game && !t.closest('button') && game.fire) game.fire();
+}
+function drag(x, y) {
+  if (!press) return;
+  const dx = x - press.lx, dy = y - press.ly; press.lx = x; press.ly = y;
+  if (Math.hypot(x - press.x, y - press.y) > 10) press.moved = true;
+  if (press.win) moveWin(press.win, dx * 1.35, dy * 1.35);
+  else if (press.t.type === 'range') {
+    const r = press.t.getBoundingClientRect(), a = +press.t.min, b = +press.t.max;
+    press.t.value = a + (b - a) * clamp((x - r.left) / r.width, 0, 1);
+    press.t.dispatchEvent(new Event('input', { bubbles: true }));
+  } else if (press.moved && press.scroll) press.scroll.scrollTop -= dy * 1.6;
+}
+function release(click) {
+  if (press && click && !press.moved && !press.win) { press.t.click && press.t.click(); if (press.t.matches && press.t.matches('input,textarea')) press.t.focus(); }
+  press = null;
+}
+
+let dwell = false, dwellEl = null, dwellT = 0;
+function isEyeActive() { return dwell || eyeTrackEnabled; }
+setInterval(() => {
+  if (!isEyeActive() || tracking) return;
+  const h = hit(innerWidth / 2, innerHeight / 2), c = $('#cursor');
+  if (!document.body.classList.contains('hand-only')) c.style.cssText = 'display:block;left:50%;top:50%';
+  setHover(innerWidth / 2, innerHeight / 2);
+  if (h !== dwellEl) { dwellEl = h; dwellT = 0; c.classList.remove('pinch'); return; }
+  if (h && h.matches && h.matches('button,.app,.dot')) { dwellT += 100; c.classList.toggle('pinch', dwellT > 800); if (dwellT === 1400) h.click(); }
+}, 100);
+
+let z = 10, winCounter = 0;
+function moveWin(w, dx, dy) {
+  if (!w._worldPos || !has3D || w._locked) return;
+  updateCamVectors();
+  const depth = w._worldPos.distanceTo(camera.position);
+  const wpp = 2 * Math.tan(camera.fov * Math.PI / 360) * depth / innerHeight;
+  w._worldPos.addScaledVector(_v.right, dx * wpp); w._worldPos.addScaledVector(_v.up, -dy * wpp);
+}
+function closeWin(w) { w.cleanup && w.cleanup(); w.remove(); syncHome(); }
+function syncHome() {
+  const home = $('#home'), wasOff = home.classList.contains('off');
+  home.classList.toggle('off', !!game);
+  if (!document.querySelector('.win.cinema')) $('#dim').style.opacity = 0;
+  if (!document.querySelector('.win')) $('#kb').style.display = 'none';
+  if (wasOff && !game && home._worldPos && has3D) {
+    updateCamVectors();
+    if (home._worldPos.clone().sub(camera.position).dot(_v.forward) < 0.2) home._worldPos.copy(worldInFront(0, 0, 1.5));
+  }
+}
+function toggleCinema(w, btn) {
+  const on = w.classList.toggle('cinema');
+  $('#dim').style.opacity = on ? .92 : 0;
+  if (btn) { btn.classList.toggle('on', on); btn.textContent = on ? '↩️ إنهاء السينما' : '🎭 وضع السينما'; }
+  if (w._worldPos && has3D) w._worldPos.copy(worldInFront(0, 0.03, on ? 0.78 : 1.5));
+  toast(on ? '🎭 وضع السينما مفعّل' : '↩️ العودة للوضع العادي');
+}
+function openWin(baseId, title, build, cls = '') {
+  const w = el('section', 'win ' + cls); w.id = 'w-' + baseId + '_' + (winCounter++); w._locked = false;
+  const body = el('div', 'body glass'), head = el('header', ''), span = el('span'); span.textContent = title; head.append(span);
+  const content = el('div'); body.append(head, content);
+  const bar = el('div', 'bar'), dots = el('div', 'dots');
+  const pinBtn = el('button', 'dot green'), maxBtn = el('button', 'dot orange'), closeBtn = el('button', 'dot red');
+  dots.append(pinBtn, maxBtn, closeBtn);
+  const g = el('div', 'grab', '<i></i>'); bar.append(dots, g); w.append(body, bar);
+  closeBtn.onclick = () => closeWin(w);
+  pinBtn.onclick = () => { w._locked = !w._locked; pinBtn.classList.toggle('on', w._locked); toast(w._locked ? '📌 مثبتة' : '🔓 قابلة للتحريك'); };
+  maxBtn.onclick = () => toggleCinema(w, w.querySelector('.cinemaBtn'));
+  w.addEventListener('pointerdown', () => { w.style.zIndex = ++z; });
+  g.onpointerdown = e => {
+    if (w._locked) return; g.setPointerCapture(e.pointerId);
+    let lx = e.clientX, ly = e.clientY;
+    g.onpointermove = m => { moveWin(w, m.clientX - lx, m.clientY - ly); lx = m.clientX; ly = m.clientY; };
+    g.onpointerup = g.onpointercancel = () => { g.onpointermove = null; };
+  };
+  document.body.append(w); w.style.zIndex = ++z; build(content, w, head);
+  const slot = document.querySelectorAll('.win').length - 1, side = slot % 2 === 0 ? 1 : -1, layer = Math.floor(slot / 2);
+  attachToWorld(w, worldInFrontFrac(side * (0.12 + Math.min(layer, 2) * 0.08), -0.06 * Math.min(layer, 3), 1.5));
+  syncHome(); return w;
+}
+
+/* ---------- التطبيقات: فتح YouTube و Chrome مباشرة بدون حجب ---------- */
+function youtubeApp() {
+  openWin('youtube', '▶️ YouTube', (c, w, head) => {
+    const cinBtn = el('button', 'cinemaBtn', '🎭 وضع السينما');
+    cinBtn.onclick = () => toggleCinema(w, cinBtn); head.append(cinBtn);
+    c.innerHTML = `<div class="flex"><input placeholder="ابحث في يوتيوب أو الصق رابط فيديو…"><button data-a="play">▶️ تشغيل هنا</button><button data-a="ext">🚀 فتح YouTube الحقيقي</button></div>
+      <div class="flex"><button data-v="dQw4w9WgXcQ">🔥 رائج</button><button data-v="jfKfPfyJRdk">🎵 موسيقى</button><button data-v="aqz-KE-bpKQ">🎬 أنيميشن 4K</button></div>
+      <iframe allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen src="https://www.youtube-nocookie.com/embed/aqz-KE-bpKQ?playsinline=1&rel=0&modestbranding=1"></iframe>
+      <p style="font-size:11px;opacity:.75;margin-top:8px;text-align:center">إذا منع يوتيوب العرض المدمج، اضغط «فتح YouTube الحقيقي» لفتحه مباشرة.</p>`;
+    const i = c.querySelector('input'), f = c.querySelector('iframe'); let lastUrl = 'https://www.youtube.com/watch?v=aqz-KE-bpKQ';
+    const ytId = q => { const m = q.match(/(?:v=|youtu\.be\/|shorts\/|embed\/|live\/)([\w-]{11})/); return m ? m[1] : (/^[\w-]{11}$/.test(q) ? q : null); };
+    const loadVideo = id => { f.src = `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&playsinline=1&rel=0&modestbranding=1`; lastUrl = `https://www.youtube.com/watch?v=${id}`; };
+    const play = () => {
+      const q = i.value.trim(); if (!q) { openURL('https://www.youtube.com'); return; }
+      const id = ytId(q);
+      if (id) { loadVideo(id); return; }
+      lastUrl = 'https://www.youtube.com/results?search_query=' + encodeURIComponent(q);
+      openURL(lastUrl);
+    };
+    c.querySelector('[data-a=play]').onclick = play;
+    c.querySelector('[data-a=ext]').onclick = () => openURL(lastUrl);
+    c.querySelectorAll('[data-v]').forEach(b => b.onclick = () => loadVideo(b.dataset.v));
+    i.onkeydown = e => e.key === 'Enter' && play();
+  });
+}
+
+function chromeApp(q) {
+  const targetUrl = typeof q === 'string' && q.trim()
+    ? (/^https?:\/\//i.test(q.trim()) ? q.trim() : 'https://www.google.com/search?q=' + encodeURIComponent(q.trim()))
+    : 'https://www.google.com';
+  openWin('chrome', '🌐 Chrome', c => {
+    c.innerHTML = `<div class="flex"><input placeholder="اكتب رابط موقع أو ابحث في Google…"><button data-a="go">انتقال</button><button data-a="ext">🚀 فتح في المتصفح</button></div>
+      <div class="flex"><button data-u="https://www.google.com">Google</button><button data-u="https://www.youtube.com">YouTube</button><button data-u="https://ar.wikipedia.org">ويكيبيديا</button></div>
+      <div class="card glass" style="text-align:center;padding:22px">
+        <p style="margin-bottom:12px">المواقع الكبرى مثل Google وYouTube تمنع العرض داخل الإطار المدمج في المتصفحات.</p>
+        <button data-a="openNow" class="on">🌐 فتح ${targetUrl} الآن</button>
+      </div>`;
+    const i = c.querySelector('input'); let curUrl = targetUrl; i.value = targetUrl;
+    const navigate = raw => {
+      const t = (raw ?? i.value).trim(); if (!t) return;
+      curUrl = /^https?:\/\//i.test(t) ? t : (/^[\w-]+\.[\w.-]+/.test(t) && !t.includes(' ') ? 'https://' + t : 'https://www.google.com/search?q=' + encodeURIComponent(t));
+      i.value = curUrl; openURL(curUrl);
+    };
+    c.querySelector('[data-a=go]').onclick = () => navigate();
+    c.querySelector('[data-a=ext]').onclick = () => openURL(curUrl);
+    c.querySelector('[data-a=openNow]').onclick = () => openURL(curUrl);
+    c.querySelectorAll('[data-u]').forEach(b => b.onclick = () => { curUrl = b.dataset.u; i.value = curUrl; openURL(curUrl); });
+    i.onkeydown = e => e.key === 'Enter' && navigate();
+  });
+}
+
+function videoApp() {
+  openWin('video', '🎬 السينما', (c, w, head) => {
+    const cinBtn = el('button', 'cinemaBtn', '🎭 وضع السينما');
+    cinBtn.onclick = () => toggleCinema(w, cinBtn); head.append(cinBtn);
+    c.innerHTML = `<div class="flex"><input placeholder="رابط يوتيوب / MP4"><button data-a="play">▶️ تشغيل</button></div><video controls playsinline muted></video><iframe allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen style="display:none"></iframe>`;
+    const i = c.querySelector('input'), v = c.querySelector('video'), f = c.querySelector('iframe');
+    v.src = 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4';
+    const play = () => {
+      const q = i.value.trim(); if (!q) return; const m = q.match(/(?:v=|youtu\.be\/|shorts\/|embed\/|live\/)([\w-]{11})/);
+      if (m) { v.pause(); v.style.display = 'none'; f.style.display = ''; f.src = `https://www.youtube-nocookie.com/embed/${m[1]}?autoplay=1&playsinline=1&rel=0`; }
+      else { f.style.display = 'none'; f.src = ''; v.style.display = ''; v.src = q; v.play().catch(() => {}); }
+    };
+    c.querySelector('[data-a=play]').onclick = play; i.onkeydown = e => e.key === 'Enter' && play();
+  });
+}
+
+function mapsApp() {
+  openWin('maps', '🗺️ الخرائط', c => {
+    c.innerHTML = `<div class="flex"><input placeholder="ابحث عن مكان…"><button data-a="go">اذهب</button><button data-a="ext">🌐 فتح في خرائط جوجل</button></div><iframe style="aspect-ratio:1/1;border-radius:22px" allowfullscreen></iframe>`;
+    const i = c.querySelector('input'), f = c.querySelector('iframe'); let lastQ = 'Riyadh';
+    f.src = 'https://www.google.com/maps?q=Riyadh&output=embed';
+    const go = () => { const t = i.value.trim(); if (!t) return; lastQ = t; f.src = 'https://www.google.com/maps?q=' + encodeURIComponent(t) + '&output=embed'; };
+    c.querySelector('[data-a=go]').onclick = go; c.querySelector('[data-a=ext]').onclick = () => openURL('https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(lastQ));
+    i.onkeydown = e => e.key === 'Enter' && go();
+  });
+}
+
+function calcApp() {
+  openWin('calc', '🧮 الحاسبة', c => {
+    c.innerHTML = `<div class="disp">0</div><div class="calc"><button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button><button class="op" data-k="/">÷</button><button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button><button class="op" data-k="*">×</button><button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button><button class="op" data-k="-">−</button><button data-k="0">0</button><button data-k=".">.</button><button class="eq" data-k="=">=</button><button class="op" data-k="+">+</button><button class="op" data-k="C" style="grid-column:span 4">C</button></div>`;
+    const d = c.querySelector('.disp'); let s = '0';
+    c.querySelectorAll('[data-k]').forEach(b => b.onclick = () => {
+      const k = b.dataset.k;
+      if (k === 'C') s = '0';
+      else if (k === '=') { try { s = /[^0-9+\-*/.() ]/.test(s) ? 'خطأ' : String(Function('"use strict";return (' + s + ')')()); } catch { s = 'خطأ'; } }
+      else s = (s === '0' || s === 'خطأ') ? k : s + k;
+      d.textContent = s;
+    });
+  });
+}
+
+function weatherApp() {
+  openWin('weather', '🌤️ الطقس', c => {
+    const cities = { 'الرياض': [24.71, 46.68], 'جدة': [21.49, 39.19], 'مكة': [21.39, 39.86], 'الدمام': [26.43, 50.1], 'أبها': [18.22, 42.5], 'تبوك': [28.38, 36.57] };
+    const row = el('div', 'flex'), out = el('div', '', ''); c.append(row, out);
+    const icon = k => k === 0 ? '☀️' : k < 4 ? '⛅' : k < 50 ? '🌫️' : k < 70 ? '🌧️' : k < 80 ? '❄️' : k < 95 ? '🌦️' : '⛈️';
+    async function load(n) {
+      [...row.children].forEach(b => b.classList.toggle('on', b.textContent === n)); out.innerHTML = '<div class="big">…</div>';
+      try {
+        const [la, lo] = cities[n];
+        const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&current=temperature_2m,weather_code,relative_humidity_2m&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=5`);
+        const d = await r.json();
+        out.innerHTML = `<div class="big">${icon(d.current.weather_code)} ${Math.round(d.current.temperature_2m)}°</div><p style="text-align:center;margin-bottom:12px">الرطوبة ${d.current.relative_humidity_2m}%</p><div class="cards">${d.daily.time.map((t, i) => `<div class="card glass"><b>${new Date(t).toLocaleDateString('ar-SA', { weekday: 'long' })}</b>${icon(d.daily.weather_code[i])}<br>${Math.round(d.daily.temperature_2m_max[i])}° / ${Math.round(d.daily.temperature_2m_min[i])}°</div>`).join('')}</div>`;
+      } catch { out.innerHTML = '<p>تعذر جلب الطقس.</p>'; }
+    }
+    Object.keys(cities).forEach(n => { const b = el('button', '', n); b.onclick = () => load(n); row.append(b); });
+    load('الرياض');
+  });
+}
+
+function notesApp() { openWin('notes', '📝 الملاحظات', c => { const t = el('textarea'); t.placeholder = 'اكتب هنا… تُحفظ تلقائيًا'; t.value = store.get('notes', ''); t.oninput = () => store.set('notes', t.value); c.append(t); }); }
+
+function clockApp() {
+  openWin('clock', '⏱️ الساعة والمؤقت', (c, w) => {
+    c.innerHTML = `<div class="big" id="now"></div><div class="big" id="tm">00:00</div><div class="flex" style="justify-content:center"><button data-m="1">دقيقة</button><button data-m="5">5 دقائق</button><button data-m="25">25 دقيقة</button><button data-m="0">ساعة إيقاف</button><button data-s>إيقاف</button></div>`;
+    let mode = null, t0 = 0, dur = 0; const tm = c.querySelector('#tm'), fmt = s => String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+    c.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { dur = +b.dataset.m * 60; mode = dur ? 'down' : 'up'; t0 = Date.now(); });
+    c.querySelector('[data-s]').onclick = () => { mode = null; };
+    const id = setInterval(() => {
+      c.querySelector('#now').textContent = new Date().toLocaleTimeString('ar-SA');
+      if (!mode) return; const s = (Date.now() - t0) / 1000;
+      if (mode === 'up') tm.textContent = fmt(s);
+      else { tm.textContent = fmt(Math.max(0, Math.ceil(dur - s))); if (s >= dur) { mode = null; toast('⏰ انتهى المؤقت'); } }
+    }, 200);
+    w.cleanup = () => clearInterval(id);
+  });
+}
+
+function fitnessApp() {
+  openWin('fit', '💪 التمارين', (c, w) => {
+    const EXERCISES = [['القرفصاء','squat'],['الضغط','pushup'],['القفز المفتوح','jumping'],['البلانك','plank'],['رفع الذراعين','armwave'],['تأرجح خفيف','idle']];
+    const stage = el('div', 'silhouette'); stage.innerHTML = `<div class="sil" id="silFig"><div class="head"></div><div class="body"></div><div class="arm l"></div><div class="arm r"></div><div class="leg l"></div><div class="leg r"></div></div>`;
+    const top = el('div', '', '<div class="big">30</div><p style="text-align:center;margin-bottom:10px">اختر تمرينًا</p>'), grid = el('div', 'cards');
+    c.append(top, stage, grid); let id; const fig = stage.querySelector('#silFig');
+    EXERCISES.forEach(([name, anim]) => {
+      const b = el('button', 'card', `<b>${name}</b><small>30 ثانية</small>`);
+      b.onclick = () => {
+        clearInterval(id); let s = 30; const [num, p] = top.children; p.textContent = name; num.textContent = s; fig.style.animation = anim + ' 1s ease-in-out infinite';
+        id = setInterval(() => { num.textContent = --s; if (!s) { clearInterval(id); num.textContent = '✅'; fig.style.animation = ''; } }, 1000);
+      };
+      grid.append(b);
+    });
+    w.cleanup = () => clearInterval(id);
+  });
+}
+
+function storeApp() {
+  openWin('store', '🛍️ المتاجر الرسمية', c => {
+    c.innerHTML = '<p style="line-height:1.8;margin-bottom:12px">روابط المتاجر الرسمية:</p><div class="flex"></div>';
+    [['App Store', 'https://apps.apple.com'], ['Google Play', 'https://play.google.com/store']].forEach(([n, u]) => { const b = el('button', '', n); b.onclick = () => openURL(u); c.lastChild.append(b); });
+  });
+}
+
+const GAMES = {
+  horizon:['🏹','هورايزن','عالم مفتوح'], lego:['🧱','ليقو AR','بناء'], pingpong:['🏓','تنس الطاولة','روبوت'],
+  drive:['🏎️','قيادة حرة','دركسون'], shooter:['🎯','قناص','مسدس'], archery:['🏹','رماية','قوس'],
+  basketball:['🏀','كرة سلة','قذف'], stacker:['🏗️','برج','مكعبات'], paint:['🎨','رسم في الهواء','رسم'],
+  city:['🌴','مدينة النخيل','قيادة'], dunes:['🏜️','طعوس','صحراء'], neon:['🌃','سباق النيون','تفادٍ'],
+  range:['🎯','ميدان الرماية','60 ثانية'], robots:['🤖','غزو الآليين','دفاع'], sabers:['⚔️','إيقاع السيوف','سيوف'],
+  balloons:['🎈','صيد البالونات','هادئة'], space:['🚀','حزام الكويكبات','فضاء']
+};
+function gamesApp() {
+  openWin('games', '🎮 الألعاب', c => {
+    const g = el('div', 'cards'); c.append(g);
+    for (const [k, [i, n, d]] of Object.entries(GAMES)) {
+      const b = el('button', 'card', `<span style="font-size:32px">${i}</span><b>${n}</b><small>${d}</small>`);
+      b.onclick = () => startGame(k); g.append(b);
+    }
+  });
+}
+function ray(objs) { const r = new THREE.Raycaster(); r.setFromCamera(game.aimPoint ? game.aimPoint() : new THREE.Vector2(), camera); const h = r.intersectObjects(objs, true)[0]; if (!h) return null; let o = h.object; while (o && !objs.includes(o)) o = o.parent; return o || null; }
+const ndc = () => new THREE.Vector2(pointer.x / innerWidth * 2 - 1, -(pointer.y / innerHeight) * 2 + 1);
+const aim = () => document.body.classList.contains('vr') || gyro || eyeTrackEnabled ? new THREE.Vector2() : ndc();
+function shootGame(s, kind) {
+  const robots = kind === 'robots', balloons = kind === 'balloons';
+  s.background = new THREE.Color(balloons ? 0x8fd3ff : robots ? 0x12070a : 0x1c2b45);
+  const list = []; let score = 0, time = 60, spawnT = 0, over = false; camera.position.set(0, 0, 0);
+  const drop = o => { const idx = list.indexOf(o); if (idx !== -1) { s.remove(o); list.splice(idx, 1); } };
+  return {
+    aimPoint: aim, crosshair: true,
+    fire() { if (over) { over = false; score = 0; time = 60; [...list].forEach(drop); return; } const o = ray(list); if (o) { drop(o); score++; beep(1100, .12, .08); } },
+    update(dt) {
+      if (!over) {
+        spawnT -= dt;
+        if (spawnT < 0 && list.length < 8) {
+          const g = new THREE.Group(); mesh(new THREE.SphereGeometry(.9, 14, 14), mat(balloons ? 0xff453a : 0xff3b30), 0, 0, 0, g);
+          g.position.set(rnd(-10, 10), rnd(-2, 4), rnd(-22, -12)); s.add(g); list.push(g); spawnT = .9;
+        }
+        if (!robots && !balloons) time = Math.max(0, time - dt);
+        if (time <= 0) over = true;
+      }
+      return over ? `انتهت! نقاطك ${score}` : `🎯 ${score} · ⏱️ ${Math.ceil(time)}`;
+    }
+  };
+}
+function startGame(k) {
+  if (!has3D) return toast('الألعاب تحتاج مكتبة 3D'); stopGame(); document.querySelectorAll('.win').forEach(closeWin);
+  scene = new THREE.Scene(); lights(scene); camera.position.set(0, 0, 0); view.yaw = view.pitch = 0; gyroBase = null;
+  game = shootGame(scene, k); $('#home').classList.add('off'); $('#cc').classList.remove('open'); $('#hud').style.display = 'flex';
+}
+function stopGame() { disposeScene(scene); game = null; scene = null; $('#hud').style.display = 'none'; $('#aim').style.display = 'none'; if (has3D) camera.position.set(0, 0, 0); setVR(false); syncHome(); }
+
+let gpFireCooldown = 0;
+function pollGamepad(dt) {
+  gpFireCooldown = Math.max(0, gpFireCooldown - dt);
+  const gps = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : [];
+  if (!gps.length) return;
+  const gp = gps[0];
+  if (autoDetect && deviceMode !== 'psvr2' && /sense|vr2|sony|playstation/i.test(gp.id || '')) applyDeviceMode('psvr2');
+  const lx = gp.axes[0] || 0, ly = gp.axes[1] || 0;
+  if (!gyro && !xrSession && (Math.abs(lx) > 0.25 || Math.abs(ly) > 0.25)) {
+    view.yaw -= lx * dt * 1.6; view.pitch = clamp(view.pitch - ly * dt * 1.2, -1, 1);
+  }
+  const trigger = (gp.buttons[7]?.pressed || gp.buttons[0]?.pressed);
+  if (trigger && gpFireCooldown <= 0) {
+    gpFireCooldown = 0.25;
+    if (game && game.fire) game.fire();
+    else { const h = hit(innerWidth / 2, innerHeight / 2); h && h.click && h.click(); }
+  }
+}
+
+function setVR(on) {
+  document.body.classList.toggle('vr', on);
+  if (on) { $('#hud').style.display = 'flex'; $('#score').textContent = ''; document.documentElement.requestFullscreen?.().catch(() => {}); if (!gyro) toggleGyro(); }
+  else if (!game) $('#hud').style.display = 'none';
+}
+function draw(sc) {
+  const W = innerWidth, H = innerHeight, vr = document.body.classList.contains('vr');
+  camera.aspect = (vr ? W / 2 : W) / H; camera.updateProjectionMatrix();
+  renderer.setScissorTest(false); renderer.setViewport(0, 0, W, H); renderer.clear();
+  if (!vr) return renderer.render(sc, camera);
+  renderer.setScissorTest(true); const p = camera.position.clone();
+  [-1, 1].forEach((side, i) => { camera.position.copy(p); camera.translateX(side * .032); renderer.setViewport(i * W / 2, 0, W / 2, H); renderer.setScissor(i * W / 2, 0, W / 2, H); renderer.render(sc, camera); });
+  camera.position.copy(p);
+}
+
+let lastAdjustT = 0;
+function handleGestureAdjust() {
+  const now = performance.now(); if (now - lastAdjustT < 130) return;
+  if (gesture.thumbPinky) { lastAdjustT = now; adjustDown(); }
+  else if (gesture.thumbMiddle) { lastAdjustT = now; adjustUp(); }
+}
+function scrollOrBri(dir) {
+  const activeWin = [...document.querySelectorAll('.win')].sort((a, b) => (+b.style.zIndex || 0) - (+a.style.zIndex || 0))[0];
+  const body = activeWin?.querySelector('.body');
+  if (body && body.scrollHeight > body.clientHeight + 10) { body.scrollTop += dir * 65; return; }
+  const bri = $('#bri'), next = clamp(+bri.value + dir * 4, 35, 100);
+  if (next !== +bri.value) { bri.value = next; bri.dispatchEvent(new Event('input')); toast('☀️ السطوع ' + next + '%'); }
+}
+const adjustDown = () => scrollOrBri(1);
+const adjustUp = () => scrollOrBri(-1);
+
+let last = performance.now(), lastDetectPoll = 0;
+function loop(now) {
+  requestAnimationFrame(loop); const dt = Math.min(.05, (now - last) / 1000); last = now; if (!has3D) return;
+  if (now - lastDetectPoll > 1500) { lastDetectPoll = now; detectHardware(); }
+  pollGamepad(dt); handleGestureAdjust();
+  if (game) $('#score').textContent = game.update(dt);
+  if (gyroQ) camera.quaternion.copy(gyroQ); else camera.rotation.set(view.pitch, view.yaw, 0);
+  const A = $('#aim');
+  if (game && game.crosshair) { const p = game.aimPoint ? game.aimPoint() : new THREE.Vector2(); A.style.display = 'block'; A.style.left = (p.x + 1) * 50 + '%'; A.style.top = (1 - p.y) * 50 + '%'; }
+  if (!game) { const o = stream ? $('#imm').value / 100 : 1; envMats.forEach(m => { m.opacity = o; }); }
+  document.querySelectorAll('.win').forEach(updateWorldUI); updateWorldUI($('#home')); draw(game ? scene : envScene);
+}
+
+let look = null;
+$('#gl').addEventListener('pointerdown', e => { pointer.x = e.clientX; pointer.y = e.clientY; pointer.down = true; look = { x: e.clientX, y: e.clientY }; $('#cc').classList.remove('open'); game && game.fire && game.fire(); });
+addEventListener('pointermove', e => { pointer.x = e.clientX; pointer.y = e.clientY; if (look && !game && !worldAnchor) { view.yaw += (e.clientX - look.x) * .004; view.pitch = clamp(view.pitch + (e.clientY - look.y) * .003, -1, 1); look = { x: e.clientX, y: e.clientY }; } });
+addEventListener('pointerup', () => { pointer.down = false; look = null; });
+addEventListener('pointercancel', () => { pointer.down = false; look = null; });
+addEventListener('keydown', e => { keys[e.key] = true; if (e.key === 'Escape') { if (document.body.classList.contains('vr')) setVR(false); else if (document.fullscreenElement) document.exitFullscreen(); else goHome(); } });
+addEventListener('keyup', e => { keys[e.key] = false; });
+
+let field = null, arabic = true, symbols = false;
+function drawKB() {
+  const kb = $('#kb'); kb.innerHTML = '';
+  const rows = symbols ? ['1234567890', '@#&()-_+=', '.,:;!?/"'] : arabic ? ['ضصثقفغعهخحجد', 'شسيبلاتنمكط', 'ئءؤرىةوزظذ'] : ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
+  const add = (row, label, fn, f = 1) => { const b = el('button', '', label); b.style.flex = f; b.onpointerdown = e => e.preventDefault(); b.onclick = fn; row.append(b); };
+  const type = ch => { if (!field || !field.isConnected) return; field.value = ch === null ? field.value.slice(0, -1) : field.value + ch; field.dispatchEvent(new Event('input', { bubbles: true })); };
+  rows.forEach(r => { const d = el('div', 'k'); [...r].forEach(ch => add(d, ch, () => type(ch))); kb.append(d); });
+  const d = el('div', 'k'); add(d, '⌫', () => type(null), 1.5); add(d, 'مسافة', () => type(' '), 4); add(d, '✕', () => { kb.style.display = 'none'; }); kb.append(d);
+}
+addEventListener('focusin', e => { if (e.target.matches && e.target.matches('textarea,input:not([type=range])')) { field = e.target; if (tracking || isEyeActive()) { drawKB(); $('#kb').style.display = 'block'; } } });
+
+let rec = null;
+function voice() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) return toast('المتصفح لا يدعم الأوامر الصوتية');
+  if (rec) { try { rec.stop(); } catch {} return; }
+  rec = new SR(); rec.lang = 'ar-SA'; $('#bMic').classList.add('on');
+  rec.onresult = e => {
+    const t = e.results[0][0].transcript; toast('🎙️ ' + t);
+    const cmd = [[/طقس/, weatherApp], [/لعبة/, gamesApp], [/يوتيوب/, youtubeApp], [/كروم|بحث/, () => chromeApp(t)], [/ملاحظ/, notesApp], [/ساعة/, clockApp], [/تمرين/, fitnessApp], [/متجر/, storeApp], [/حاسب/, calcApp], [/خريط/, mapsApp], [/رئيسية|اغلق/, goHome]].find(c => c[0].test(t));
+    if (cmd) cmd[1](); else chromeApp(t);
+  };
+  rec.onend = () => { rec = null; $('#bMic').classList.remove('on'); };
+  try { rec.start(); } catch { rec = null; $('#bMic').classList.remove('on'); }
+}
+
+function goHome() {
+  stopGame(); document.querySelectorAll('.win').forEach(closeWin); $('#cc').classList.remove('open'); if (gyro) toggleGyro();
+  const home = $('#home'); if (home && home._worldPos && has3D) { updateCamVectors(); if (home._worldPos.clone().sub(camera.position).dot(_v.forward) < 0.2) home._worldPos.copy(worldInFront(0, 0, 1.5)); }
+}
+
+const APPS = [
+  [['🎮', 'الألعاب', '#ff5e62,#7b2ff7', gamesApp], ['▶️', 'YouTube', '#ff2d55,#b00020', youtubeApp], ['🎬', 'السينما', '#ff9966,#d7263d', videoApp], ['🌐', 'Chrome', '#4facfe,#1b5fd1', chromeApp]],
+  [['🗺️', 'الخرائط', '#34c759,#0a84ff', mapsApp], ['🌤️', 'الطقس', '#89d4ff,#2f80ed', weatherApp], ['📝', 'الملاحظات', '#ffe259,#f2a100', notesApp], ['⏱️', 'الساعة', '#667,#111', clockApp], ['💪', 'التمارين', '#56f09a,#0b8f6a', fitnessApp]],
+  [['🧮', 'الحاسبة', '#b0b0c0,#4a4a5a', calcApp], ['🛍️', 'المتاجر', '#5ee7df,#3a6fd8', storeApp], ['🥽', 'النظارة', '#a18cd1,#4a3f9f', () => setVR(true)], ['⚙️', 'الإعدادات', '#ffd60a,#ff9f0a', () => $('#cc').classList.add('open')]]
+];
+APPS.forEach((r, ri) => {
+  const row = el('div', 'row');
+  r.forEach(([i, n, c, fn], k) => {
+    const a = el('div', 'app', `<div class="ico" style="background:linear-gradient(160deg,${c})">${i}</div><span>${n}</span>`);
+    a.tabIndex = 0; a.style.animationDelay = (ri * 5 + k) * .04 + 's'; a.onclick = fn; a.onkeydown = e => e.key === 'Enter' && fn(); row.append(a);
+  });
+  $('#home').append(row);
+});
+
+Object.keys(SHADOW_COLORS).forEach(name => {
+  const b = el('button', '', name);
+  b.classList.toggle('on', name === shadowColorName);
+  b.onclick = () => {
+    shadowColorName = name; store.set('shadowColor', name);
+    document.querySelectorAll('#shadowColors button').forEach(x => x.classList.toggle('on', x.textContent === name));
+    drawHands(); toast('🕶️ لون الظل: ' + name);
+  };
+  $('#shadowColors').append(b);
+});
+
+const shadowAlphaInput = $('#shadowAlpha'), shadowAlphaVal = $('#shadowAlphaVal');
+shadowAlphaInput.value = Math.round(shadowAlpha * 100);
+shadowAlphaVal.textContent = shadowAlphaInput.value + '%';
+shadowAlphaInput.oninput = e => {
+  const pct = clamp(+e.target.value, 15, 90);
+  shadowAlpha = pct / 100; store.set('shadowAlpha', pct);
+  shadowAlphaVal.textContent = pct + '%'; drawHands();
+};
+
+$('#bAutoDetect').onclick = () => { autoDetect = !autoDetect; $('#bAutoDetect').classList.toggle('on', autoDetect); detectHardware(); toast(autoDetect ? '🤖 الاكتشاف التلقائي مفعّل' : '✋ اختيار يدوي'); };
+$('#bModeMobile').onclick = () => { autoDetect = false; $('#bAutoDetect').classList.remove('on'); applyDeviceMode('mobile'); };
+$('#bModePSVR2').onclick = () => { autoDetect = false; $('#bAutoDetect').classList.remove('on'); applyDeviceMode('psvr2'); };
+$('#bEyeTrack').onclick = () => { eyeTrackEnabled = !eyeTrackEnabled; store.set('eyeTrack', eyeTrackEnabled ? '1' : '0'); $('#bEyeTrack').classList.toggle('on', eyeTrackEnabled); toast(eyeTrackEnabled ? '👁️ تتبّع العين مفعّل' : '👁️ تم إيقاف تتبّع العين'); };
+$('#bWorldAnchor').onclick = () => { worldAnchor = !worldAnchor; $('#bWorldAnchor').classList.toggle('on', worldAnchor); toast(worldAnchor ? '📌 النوافذ مثبتة في مكانها' : '🔄 النوافذ تتبع النظر'); };
+$('#bWebXR').onclick = toggleWebXR;
+
+$('#bColorRestore').onclick = () => { camMono = false; camSat = Math.max(camSat, 135); store.set('camMono', '0'); store.set('camSat', camSat); applyCameraColor(); toast('🌈 تمت استعادة الألوان'); };
+$('#bMono').onclick = () => { camMono = true; store.set('camMono', '1'); applyCameraColor(); };
+$('#camSat').oninput = e => { camSat = clamp(+e.target.value, 0, 220); camMono = false; store.set('camSat', camSat); store.set('camMono', '0'); applyCameraColor(); };
+$('#camCon').oninput = e => { camCon = clamp(+e.target.value, 70, 160); store.set('camCon', camCon); applyCameraColor(); };
+
+Object.keys(ENVS).forEach(n => { const b = el('button', '', n); b.onclick = () => buildEnv(n); $('#envs').append(b); });
+$('#bCC').onclick = () => $('#cc').classList.toggle('open');
+$('#bHome').onclick = goHome;
+$('#bExit').onclick = () => (document.body.classList.contains('vr') && game ? setVR(false) : stopGame());
+$('#bHand').onclick = toggleHands;
+$('#bMic').onclick = voice;
+$('#bCam').onclick = () => { if (stream) { if (tracking) toggleHands(); stopCam(); } else { startCam(); $('#imm').value = 25; } };
+$('#bFlip').onclick = () => { facing = facing === 'user' ? 'environment' : 'user'; startCam(); };
+$('#bGyro').onclick = toggleGyro;
+$('#bDwell').onclick = () => { dwell = !dwell; $('#bDwell').classList.toggle('on', dwell); if (!isEyeActive() && !document.body.classList.contains('hand-only')) $('#cursor').style.display = 'none'; };
+$('#bVR').onclick = $('#bVR2').onclick = () => setVR(!document.body.classList.contains('vr'));
+$('#bFull').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.());
+$('#bri').oninput = e => { document.body.style.filter = e.target.value < 100 ? `brightness(${e.target.value / 100})` : ''; };
+
+$('#sysQuest').onclick = () => { document.body.classList.remove('vision'); $('#sysQuest').classList.add('on'); $('#sysVision').classList.remove('on'); store.set('sys', 'quest'); };
+$('#sysVision').onclick = () => { document.body.classList.add('vision'); $('#sysVision').classList.add('on'); $('#sysQuest').classList.remove('on'); store.set('sys', 'vision'); };
+if (store.get('sys', 'quest') === 'vision') { document.body.classList.add('vision'); $('#sysVision').classList.add('on'); $('#sysQuest').classList.remove('on'); }
+if (eyeTrackEnabled) $('#bEyeTrack').classList.add('on');
+
+function tick() { $('#clock').textContent = new Date().toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' }); }
+tick(); setInterval(tick, 5000);
+navigator.getBattery?.().then(b => { const u = () => { $('#batt').textContent = `🔋${Math.round(b.level * 100)}%`; }; u(); b.onlevelchange = u; });
+
+applyCameraColor();
+buildEnv(envName); resize(); attachHomeToWorld(); detectHardware(); requestAnimationFrame(loop);
+toast('أهلًا بك — اضغط ✋ لتشغيل ظل اليد أو ☰ لإعدادات PS VR2');
+</script>
+</body>
+</html>
